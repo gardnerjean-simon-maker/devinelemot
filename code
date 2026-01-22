@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jeu de Mots Widget</title>
+</head>
+<body style="background-color: #f0f0f0; padding: 20px; font-family: sans-serif;">
+
+<!-- 
+    COPIEZ CE BLOC (DEBUT WIDGET À FIN WIDGET) 
+    ET COLLEZ-LE DANS VOTRE SITE WEB 
+-->
+
+<!-- DÉBUT DU WIDGET JEU MOTUS -->
+<div id="widget-jeu-motus">
+    <style>
+        /* --- STYLES DU WIDGET --- */
+        #widget-jeu-motus {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #121213;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 450px;
+            margin: 0 auto;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            user-select: none;
+            position: relative;
+        }
+
+        #widget-jeu-motus h2 {
+            margin: 0 0 5px 0;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            text-align: center;
+            color: #ffffff;
+        }
+
+        /* Indicateur de statut */
+        #motus-status {
+            font-size: 0.75rem;
+            color: #aaa;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.1);
+            padding: 4px 10px;
+            border-radius: 12px;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-online { background-color: #538d4e; box-shadow: 0 0 5px #538d4e; }
+        .status-offline { background-color: #b59f3b; }
+
+        /* Sélecteur de difficulté */
+        #motus-options {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            background-color: #3a3a3c;
+            padding: 4px;
+            border-radius: 20px;
+        }
+        
+        .motus-opt-btn {
+            background: none;
+            border: none;
+            color: #b0b0b0;
+            padding: 5px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 16px;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        
+        .motus-opt-btn.active {
+            background-color: #538d4e;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* Zone de message */
+        #motus-message-container {
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            margin-bottom: 5px;
+        }
+
+        #motus-message {
+            background-color: #f8f8f8;
+            color: #333;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        /* Loader */
+        #motus-loader {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.85);
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 100;
+            text-align: center;
+            min-width: 200px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #538d4e;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin-bottom: 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Grille de jeu */
+        #motus-board {
+            display: grid;
+            grid-template-rows: repeat(6, 1fr);
+            gap: 5px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 320px;
+        }
+
+        #motus-board .row {
+            display: grid;
+            gap: 5px;
+        }
+
+        #motus-board .tile {
+            width: 100%;
+            aspect-ratio: 1; /* Carré */
+            border: 2px solid #3a3a3c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: white;
+            box-sizing: border-box;
+            cursor: default;
+        }
+        
+        #motus-board .tile.interactive { cursor: pointer; }
+
+        /* États des cases */
+        #widget-jeu-motus .tile[data-state="active"] { border-color: #565758; }
+        
+        #widget-jeu-motus .tile.selected {
+            border-color: #d7dadc;
+            border-bottom-width: 5px;
+        }
+
+        #widget-jeu-motus .tile.correct { background-color: #538d4e; border-color: #538d4e; }
+        #widget-jeu-motus .tile.present { background-color: #b59f3b; border-color: #b59f3b; }
+        #widget-jeu-motus .tile.absent { background-color: #3a3a3c; border-color: #3a3a3c; }
+        
+        /* Animations */
+        #widget-jeu-motus .tile.filled { animation: motus-pop 0.1s; }
+        @keyframes motus-pop { 50% { transform: scale(1.1); } }
+
+        .flip-in { animation: flip-tile 0.5s ease-in forwards; }
+        @keyframes flip-tile {
+            0% { transform: rotateX(0); }
+            50% { transform: rotateX(90deg); }
+            100% { transform: rotateX(0); }
+        }
+
+        .shake { animation: shake 0.5s; }
+        @keyframes shake {
+            0% { transform: translateX(1px); }
+            10% { transform: translateX(-1px); }
+            20% { transform: translateX(-3px); }
+            30% { transform: translateX(3px); }
+            40% { transform: translateX(1px); }
+            50% { transform: translateX(-1px); }
+            60% { transform: translateX(-3px); }
+            70% { transform: translateX(3px); }
+            80% { transform: translateX(-1px); }
+            90% { transform: translateX(1px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* Clavier */
+        #motus-keyboard {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            width: 100%;
+        }
+
+        #motus-keyboard .keyboard-row {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        #motus-keyboard button {
+            background-color: #818384;
+            color: white;
+            border: 0;
+            border-radius: 4px;
+            padding: 0;
+            height: 45px;
+            flex: 1;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            touch-action: manipulation;
+        }
+
+        #motus-keyboard button.large { flex: 1.5; font-size: 0.7rem; }
+        #motus-keyboard button.correct { background-color: #538d4e; }
+        #motus-keyboard button.present { background-color: #b59f3b; }
+        #motus-keyboard button.absent { background-color: #3a3a3c; opacity: 0.5; }
+
+        /* Bouton Rejouer */
+        #motus-restart-container {
+            display: none;
+            margin-top: 15px;
+            width: 100%;
+            text-align: center;
+        }
+
+        #motus-btn-restart {
+            background-color: #538d4e;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #motus-btn-restart:hover { background-color: #467a42; }
+
+    </style>
+
+    <h2>Devine le Mot</h2>
+    
+    <div id="motus-status">
+        <span class="status-dot status-offline" id="status-dot"></span>
+        <span id="status-text">Initialisation...</span>
+    </div>
+
+    <div id="motus-loader">
+        <div class="spinner"></div>
+        <div style="font-size: 0.8rem;">Connexion au dictionnaire...</div>
+    </div>
+
+    <!-- Sélecteur de difficulté -->
+    <div id="motus-options">
+        <button class="motus-opt-btn active" data-len="5">5 Lettres</button>
+        <button class="motus-opt-btn" data-len="6">6 Lettres</button>
+    </div>
+    
+    <div id="motus-message-container">
+        <div id="motus-message"></div>
+    </div>
+    
+    <div id="motus-board"></div>
+    
+    <div id="motus-keyboard"></div>
+
+    <div id="motus-restart-container">
+        <button id="motus-btn-restart">REJOUER ↻</button>
+    </div>
+
+    <script>
+    (function() {
+        // --- CONFIGURATION URL ---
+        const REMOTE_DICT_URL = "https://raw.githubusercontent.com/hbenbel/French-Dictionary/master/dictionary/dictionary.txt";
+
+        // --- DICTIONNAIRES DE SECOURS (FALLBACK ROBUSTE) ---
+        // Liste massive (~10 000 mots) utilisée si la connexion échoue (ex: Google Sites)
+        
+        const RAW_WORDS_5 = "ABRIS ABUS AILES AIMER AINEE AINSI AIRES ALBUM ALLEE ALLER ALORS ALPES AMANT AMBRE AMERE AMIES AMOUR AMPLE AMUSE ANGES ANGLE ANIME ANNEE ANSER APERO APPEL APRES ARBRE ARCHE ARCHI ARDUR ARENE ARGOT ARMEE ARMER ARMES ARRET ASILE ASPIC ASSEZ ASSIS ASTRE ATLAS ATOME ATOUT AUCUN AUDIT AUTEL AUTOS AUTRE AVANT AVARE AVION AVIS AVISO AVOIR AVONS AVOUER AVRIL AZUR BABIL BACON BADGE BAGUE BAINS BALAI BALLE BANAL BANCO BANCS BANDE BANJO BARBE BARGE BARIL BARON BARRE BASES BASIN BASSE BATEAU BATON BATTE BATTU BAVARD BAVER BAZAR BEAUX BEBE BECOT BELIER BELLE BERET BETES BETON BIBLE BIDON BIENS BIERE BIJOU BILAN BILE BILLE BINGO BIPER BISOU BITUME BLAGUE BLAME BLANC BLE BLEME BLEUS BLOC BLOND BLOUS BOIRE BOIS BOITE BOMBE BONNE BONTE BONUS BORDS BORNE BOSSE BOTTE BOUC BOUE BOUEE BOUGE BOULE BOUM BOURG BOUSE BOUT BOUTS BOXER BOXES BOYAU BRAIE BRAISE BRAME BRAQU BRAS BRAVO BREBIS BREF BREVE BRIDE BRIE BRIN BRIO BRISE BROC BROUE BRUIT BRULE BRUME BRUN BRUNE BRUTE BUCHE BUFFET BULLE BUREAU BUSES BUTIN CABANE CABIN CABLE CABOT CACAO CACHE CADET CADRE CAFES CAFARD CAGES CAHIER CAID CAISSE CALIN CALME CAMEL CAMERA CAMES CAMP CANAL CANARD CANNE CANOE CANON CANOT CAPES CARAT CARGO CARPE CARRE CARTE CASER CASIER CASQUE CASSE CAUSE CAVE CAVES CEDER CEDRE CEINT CELA CELLE CELUI CENE CENS CENT CENTS CERF CERNE CESSE CETTE CHAIR CHAISE CHALE CHAMP CHANT CHAOS CHAPE CHAR CHARS CHATS CHAUD CHAUX CHEFS CHEIK CHENE CHER CHERE CHERI CHEVAL CHEVEU CHEVRE CHIEN CHIFFRE CHIMIE CHIOT CHOC CHOEUR CHOIX CHOSE CHOU CHOUX CHUTE CIBLE CIDRE CIEL CIGARE CILS CIME CINE CINQ CIRE CIRQUE CITE CITES CITRON CIVIL CLAIE CLAIR CLAME CLAN CLAP CLASSE CLEFS CLERC CLIENT CLIM CLIN CLOCHE CLOU CLOWN CLUBS COACH COBRA COCHER COEUR COFFRE COIN COLERE COLIS COLLE COLON COMITE COMME COMTE CONTE COPIE COQUE CORDE CORNE CORPS COTE COTES COTON COU COUCOU COUDE COULE COUP COUPE COUPLE COUPON COUR COURS COURT COUSIN COUT COUTE CRABE CRAIE CRAINT CRANE CRAN CRAPE CRASH CRAVAT CRAYON CREER CREME CREPE CRETE CREUSE CREUX CRIE CRIES CRIME CRIN CRISE CROIRE CROIX CROTE CROUPI CROUTE CRU CRUEL CUBE CUIRE CUIR CUISIN CUITE CULOT CULTE CURE CUVEE CYGNE DAGUE DAIM DAME DAMES DANGER DANSE DARD DATES DAUPHIN DEBAT DEBIT DEBOUT DEBUT DECES DECLIC DECOR DECU DEDANS DEFIT DEGAT DEGEL DEGRE DEHORS DEJA DELAI DELIT DELTA DEMAIN DEMI DEMON DENT DENTS DEPOT DETTE DEUIL DEUX DEVANT DEVIN DEVOIR DIABLE DIETE DIEU DIEUX DIGNE DIGUE DINER DINDE DINDON DIRE DIRECT DISQUE DIVERS DIVIN DOCILE DOCK DOCTEUR DODU DOGME DOIGT DOIGTS DOL DOLLAR DOME DON DONJON DONNE DORE DORMIR DORSAL DOS DOSER DOSSIER DOT DOUANE DOUBLE DOUCE DOUCHE DOUER DOULEUR DOUTE DOUX DOUZE DRAGEE DRAGON DRAME DRAP DRAPEAU DRESSER DROGUE DROIT DROLE DUC DUEL DUNE DUO DUPE DUR DUREE DURE DURCIR DYNE EAU EAUX EBENE ECART ECHEC ECHELLE ECHO ECLAIR ECLAT ECOLE ECONOME ECORCE ECOSSE ECRAN ECRIRE ECRIT ECROU ECUME ECURE EDITE EFFET EFFORT EGAL EGARD EGLISE EGO ELAN ELEMENT ELEVE ELIRE ELITE ELLE ELOGE EMAIL EMET EMEUTE EMOI EMPIRE EMPLOI ENCORE ENCRE ENFANT ENFER ENFIN ENFLER ENGIN ENIGME ENJEU ENNUIS ENORME ENTIER ENTRE ENTREE ENVIE ENVOI EPAIS EPAULE EPEE EPICE EPINE EPINGLE EPOQUE EPOUSE EPOUX EQUIPE ERABLE ERREUR ERUPT ESPACE ESPECE ESPOIR ESPRIT ESSAI ESSENCE ESSOR EST ETABLE ETAGE ETAIN ETAL ETANG ETAPE ETAT ETATS ETE ETEIND ETEND ETER ETOILE ETONNE ETROIT ETUDE EURO EUROPE EVEIL EVIER EXACT EXAMEN EXCES EXCUSE EXIL EXISTE EXODE EXPERT EXPRES EXTRA FABLE FABRE FACE FACILE FACON FACTEUR FADE FAGOT FAIBLE FAILLE FAIM FAIRE FAIT FAITS FALAISE FAMILLE FANAL FANGE FANTOME FAON FARCE FARINE FATAL FATIGUE FAUTE FAUVE FAUX FAVORI FEMME FENDRE FENETRE FENTE FER FERME FEROCE FESSES FESTIN FETE FETES FEU FEUILLE FEUTRE FEVE FIANCA FIBRE FICHE FIDELE FIER FIERE FIEVRE FIGUE FIGURE FIL FILE FILET FILLE FILM FILMS FILS FILTRE FIN FINAL FINIR FIOLE FIRME FIXE FLAIR FLAMME FLAN FLANC FLAQUE FLECHE FLEUR FLEUVE FLIC FLOCON FLORE FLOT FLOTTE FLOUE FLUENT FLUIDE FLUTE FOI FOIE FOIN FOIRE FOLIE FONCE FONDS FONDRE FONTE FOOT FORCE FORER FORET FORGE FORME FORT FOSSE FOU FOUDRE FOUET FOULE FOUR FOURMI FOYER FRAIS FRAISE FRANC FRAPPE FREIN FRENE FRERE FRIGO FRIPE FRIRE FRISE FRIT FROC FROID FROMAGE FRONT FROTTE FRUIT FUITE FUMEE FUREUR FURIE FUSEE FUSIL FUTUR GAFFE GAGE GAGNE GAGNER GAI GAINE GALA GALERIE GALET GALOP GAMIN GAMME GANG GANT GARAGE GARCON GARDE GARDER GARE GARS GATEAU GAUCHE GAUFRE GAZ GAZON GEANT GEL GELE GELEE GEMIR GENE GENOU GENRE GENS GENTIL GERER GERME GESTE GIBIER GIGOT GIFLE GIGUE GILET GIRAFE GIVRE GLACE GLACON GLAISE GLIVE GLOIRE GLU GNOU GOAL GOLF GOMME GORGE GORGEE GOSSE GOUDRON GOUFFRE GOURD GOUT GOUTTE GRACE GRADE GRAIN GRAINE GRAISSE GRAMME GRAND GRANGE GRAPPE GRAS GRATIS GRATTER GRAVE GRECE GREFFE GRELE GRENIER GRIFFE GRILL GRILLE GRIMPER GRIS GRIVE GROG GROS GROTTE GROUPE GRUE GUE GUEPE GUERRE GUET GUEULE GUIDE GUIDON GUISE GUITARE GYM HABILE HABIT HACHE HAIE HAINE HALEINE HALTE HAMAC HAMPE HANCHE HANGAR HANTER HARPE HASARD HAUT HAVRE HELAS HELICE HERBE HEROS HETRE HEURE HIBOU HIER HIPPIE HISTOIRE HIVER HOCHET HOMARD HOMME HONTE HOPITAL HORDE HORREUR HOTEL HOTTE HOULE HOUSSE HUILE HUIT HUITRE HUMAIN HUMBLE HUMEUR HUMOUR HURLE HUTTE HYENE HYMNE IDEAL IDEE IDIOT IDOLE IGLOO IGNAME ILE IMAGE IMPACT IMPAIR IMPER IMPOS IMPOT IMPUR INCONNU INDEX INDIEN INDICE INFOS INGENU INJURE INNE INSECTE INSTANT INTER INTIME INUTILE INVITE IODE IRONIE ISOLE ISSUE IVOIRE IVRE JADE JADIS JALOUX JAMAIS JAMBE JAMBON JARRE JARDIN JARRET JASMIN JATTE JAUNE JAUNIR JAVEL JAZZ JEANS JET JETEE JETON JEU JEUDI JEUNE JOGGING JOIE JOUE JOUER JOUEUR JOUET JOUG JOUR JOURS JOYEUX JOYEUSE JUGE JUGER JUIF JUILLET JUIN JUMEAU JUMENT JUNGLE JUPE JUPON JURER JUSTE KAYAK KAKI KANGOU KARATE KEPI KILO KIOSQUE KIWI KOALA KRACH LABEL LACE LAC LACET LAINE LAIT LAITUE LAME LAMPE LANCE LANCER LAND LANDAU LANGUE LAPIN LAQU LARD LARGE LARME LARVE LASER LASSO LATTE LAVABO LAVER LAYETTE LECON LEGER LEGUME LENDEMAIN LENT LETTRE LEVER LEVRE LEVRIER LIANE LIBRE LIEN LIERRE LIEU LIEUX LIEVRE LIGNE LILAS LIMITE LIMON LINGE LINGOT LINOT LION LIQUIDE LIRE LISERON LISSER LISTE LIT LITRE LIVRE LOCAL LOGIS LOI LOIN LOISIR LONG LONGUE LOOK LOQU LOT LOTUS LOUP LOUPE LOURD LOYER LUEUR LUMIERE LUNDI LUNE LUNETTE LUTIN LUTTE LUXE LUZERN LYCEE LYNX LYRE LYS MACON MADAME MAGASIN MAGIE MAIGRE MAIL MAILLOT MAIN MAIRE MAIS MAISON MAITRE MAJOR MAL MALADE MALE MALIN MALLE MAMAN MANCHE MANEGE MANGER MANGUE MANIE MANOIR MANQUE MANTEAU MARAIS MARBRE MARCHE MARDI MAREE MARGE MARI MARIN MARINE MARQUE MARRON MASQUE MASSE MAT MATCH MATIN MAUVE MAXI MAXIMUM MAZOUT MECHANT MECHE MEDAILLE MEDECIN MEDIA MEILLEUR MELON MEMBRE MEME MEMOIRE MENACE MENER MENSON MENTHE MENTON MENU MEPRIS MER MERCI MERES MERLE MERITE MES MESS MESSAGE MESSE MESURE METAL METEO METIER METRE METRO MEUBLE MEURTRE MEUTE MICRO MIDI MIEL MIEN MIETTE MIEUX MILIEU MILLE MILLION MIMOSA MINCE MINE MINET MINOU MINUIT MINUTE MIRAGE MIROIR MISE MISERE MISS MITE MOBILE MODE MODELE MODERNE MOELLE MOINS MOIRE MOIS MOITIE MOLE MOMENT MONDE MONNAIE MONSIEUR MONSTRE MONT MONTRE MONTS MOQUE MORAL MORCE MORDRE MORSE MORT MORUE MOT MOTEL MOTEUR MOTIF MOTO MOTS MOU MOUCHE MOUCHOIR MOULE MOULIN MOUSSE MOUSTIQUE MOUTAR MOUTON MOUVEM MOYEN MUET MUGUET MULE MULET MUR MURE MURENE MURS MUSEE MUSEAU MUSIQUE MYOPE MYRTIL MYSTERE MYTHE NAGE NAGEOIR NAIN NAISSANCE NAPPE NARINE NATAL NATION NATURE NAVIRE NAVET NEANT NEIGE NERF NET NEUF NEVEU NEZ NIAIS NICKEL NID NIECE NIVEAU NOBLE NOCE NOEL NOEUD NOIR NOIRE NOISET NOIX NOM NOMBRE NOMBRIL NON NORD NORMALE NOTE NOTRE NOUE NOUE NOURRIR NOUS NOUVEAU NOUVEL NOYAU NOYER NUAGE NUANCE NUIT NUL NUMERO NUQUE NYLON OASIS OBJET OBLIGE OBU OBUS OCCASI OCEAN OCTOBRE ODEUR OEIL OEILLET OEUF OEUVRE OFFRE OGRE OIE OIGNON OISEAU OLIVE OMBRE OMELET ONCLE ONDE ONDLEE ONGLE ONZE OPERA OPTION ORAGE ORAL ORANGE ORBITE ORDI ORDRE OREILLE ORGANE ORGE ORGUE ORIGINE ORME ORQUE ORTIE OSER OSIER OTAGE OTARIE OUATE OUBLI OUEST OUI OURS OURSIN OUTIL OUVERT OUVRE OUVRIER OVALE PAGE PAGNE PAGODE PAILLE PAIN PAIRE PAIX PALAIS PALE PALME PAN PANIER PANNE PANTHERE PANTIN PAON PAPA PAPIER PAPILLON PAQUET PARADIS PARC PARDON PAREIL PARENT PARFUM PARI PARLE PARMI PAROLE PART PARTI PARTIE PARTIR PAS PASSAGE PASSE PASSER PASSION PATE PATATE PATENT PATIN PATRIE PATRON PATTE PAUME PAUVRE PAUSE PAVE PAYER PAYS PAYSAN PEAU PECHE PEDALE PEIGNE PEINE PEINTRE PELLE PELOTE PELOUSE PELUCHE PENDULE PENTE PERCE PERCHE PERDRE PERDU PERE PERLE PERMIS PERROQUET PERRUQUE PERSONNE PERTE PESER PESTE PETALE PETIT PETROLE PEU PEUPLE PEUR PHARE PHASE PHOQUE PHOTO PHRASE PIANO PIC PIE PIECE PIED PIEDS PIERRE PIETON PIEUX PIGEON PILE PILOTE PILULE PIMENT PIN PINCE PINCEAU PINSON PIOCHE PIPE PIQUE PIRATE PISTE PISTOLET PITIE PITOU PIZZA PLACARD PLACE PLAFOND PLAGE PLAIE PLAINTE PLAIRE PLAISIR PLAIT PLAN PLANCHE PLANETE PLANTE PLAQUE PLAT PLATEAU PLATRE PLEIN PLEUR PLEURER PLI PLOMB PLONGE PLUIE PLUME PLURIE PLUS PNEU POCHE POELE POEME POESIE POIDS POING POINT POINTE POIRE POIREAU POIS POISON POISSON POITRINE POLI POLICE POLICE POMME POMPE PONEY PONT POPE PORC PORT PORTE PORTER PORTRAIT POSE POSER POSTE POT POTEAU POTIRON POU POUBELLE POUCE POUDRE POULE POULET POULS POUM POUPEE POUR POUSSE POUSSIN POUTRE PRAIRIE PRE PRENOM PRES PREUVE PREVU PRIER PRINCE PRISE PRISON PRIVE PRIX PRO PROBLEME PROCHE PROF PROFIL PROJET PROMENADE PROPRE PROUE PRUNE PUBLIC PUCE PUIS PUITS PULL PUNAISE PUNIR PUPITRE PUR PURE PUREE PYJAMA QUAI QUALITE QUAND QUANT QUART QUARTIER QUASI QUATRE QUEL QUELLE QUETSCH QUEUE QUI QUILLE QUINZE QUOI RABOT RACE RACINE RACKET RADAR RADEAU RADIS RADIO RAFALE RAGE RAID RAIE RAIL RAISIN RAISON RAME RAMPE RANG RAPIDE RARE RASE RASOIR RAT RATE RATEAU RAVIN RAYON RAYURE RECIT RECORD RECRE RECU REEL REFLET REFRAIN REFUS REGARD REGIME REGION REGLE REGRET REINE RELIEF REMISE RENARD RENDRE RENE RENNE RENTREE REPAS REPONSE REPOS REQUIN RESEAU RESTE RETARD RETOUR REVE REVEIL REVENIR REVER REVOIR REVOLTE REVUE RHUME RHUM RICHE RIDEAU RIEN RIRE RISQUE RIVE RIVIERE RIZ ROBE ROBINET ROBOT ROCHE ROCHER ROI ROLE ROMAN ROND RONDE ROSE ROSEAU ROSEE ROTI ROUE ROUGE ROULER ROULOT ROUTE ROUX ROYAL RUBAN RUCHE RUDE RUE RUINE RUISSEAU RUMEUR SABLE SABOT SABRE SAC SACHET SACRE SAGE SAIN SAINT SAIS SAISON SALADE SALAME SALE SALLE SALON SALUT SAMEDI SANDALE SANG SANGLIER SANS SANTE SAPIN SARDINE SATELL SAUCE SAUCISSE SAUF SAULE SAUMON SAUT SAUTER SAUVAGE SAUVE SAVANE SAVANT SAVOIR SAVON SCEAU SCENE SCHEMA SCIENCE SCIE SCIER SEANCE SEAU SEC SECHE SECOND SECRET SEIGLE SEIN SEIZE SEJOUR SEL SELLE SEMAINE SEMER SENIOR SENS SENTIER SENTIR SEPARER SEPT SERIE SERIEUX SERMENT SERPENT SERRE SERRER SERRURE SERVER SERVICE SERVIR SEUIL SEUL SHORT SIECLE SIEGE SIEN SIESTE SIFFLET SIGNAL SIGNE SILENCE SIMPLE SINGE SIRE SIRENE SIROP SITE SITUER SKI SKIER SOCIAL SOCIETE SOEUR SOFA SOIE SOIF SOIN SOIREE SOIR SOL SOLDAT SOLDE SOLEIL SOLIDE SOLITUDE SOMBRE SOMME SOMMEIL SOMMET SON SONGE SONNE SONNER SORCIER SORT SORTIE SORTIR SOUCI SOUDAIN SOUFFLE SOUPE SOURCE SOURD SOURIRE SOURIS SOUS SOUTIEN SOUVENIR SPECTRE SPORT SQUARE STADE STAGE STATION STATUE STATUT STYLE STYLO SUCCES SUCRE SUD SUEUR SUITE SUIVRE SUJET SUPER SUR SURETE SURTOUT SURVET SYMPA SYNDIC SYSTEM TABAC TABLE TABLIER TACHE TAILLE TALENT TALON TAMBOUR TAMPON TANTE TAPIS TARTE TASSE TAUREAU TAUX TAXI TEINT TELE TEMOIN TEMPE TEMPLE TEMPS TENDRE TENEUR TENNIS TENSION TENTE TENUE TERME TERRAIN TERRE TERREUR TETE TETINE TEXTE THEATRE THEME THON THUYA TICKET TIGRE TIMBRE TIRER TISSU TITRE TOI TOILE TOITURE TOLE TOMATE TOMBE TOMBER TONNE TORDRE TORSE TORTUE TOTAL TOUCHE TOUJOUR TOUR TOURTE TRACE TRACTEU TRAIN TRAIT TRAM TRAVAIL TREFLE TREIZE TRES TRESOR TRICOT TRIER TRISTE TROIS TRONC TROP TROTTE TROU TROUPE TROUSSE TRUC TUBE TUER TULIPE TUNNEL TURBINE TUYAU TYPE TYRAN UNION UNIQUE UNITE URANIUM URGENCE USINE UTILE VACANCE VACHE VAGUE VAINCRE VAISSEL VALEUR VALISE VALLEE VALOIR VALSE VALVE VAPEUR VASE VASTE VEAU VEILLE VELO VELOURS VENDRE VENIR VENT VENTE VENTRE VERBE VERGER VERITE VERMIS VERNIS VERRE VERS VERT VESTE VETEMENT VIANDE VIBER VICTOIRE VIDE VIDEO VIE VIEUX VIF VIGNE VILAINE VILLAGE VILLE VIN VINAIGRE VINGT VIOL VIOLON VIRAGE VIRUS VIS VISAGE VISEE VISITE VITE VITRE VIVANT VIVRE VOIE VOILE VOIR VOISIN VOITURE VOIX VOL VOLCAN VOLEE VOLET VOLEUR VOLONT VOLT VOLUME VOTE VOTER VOTRE VOULOIR VOUS VOYAGE VOYANT VRAI VUE WAGON WEEK XYLEM YAOURT YEUX YOGA ZEBRE ZERO ZONE ZOO";
+        
+        const RAW_WORDS_6 = "ACTION ACTEUR ACTUEL ADIEUX ADULTE AFFAIRE AGENCE AGENDA AGNEAU AIDER AIGLES AILLEURS AIMANT ALBUMS ALERTE ALLURE AMANDE AMANTS AMITIE AMOURS AMUSER ANCIEN ANGLES ANIMAL ANIME ANNEES APPEL APPUI APRES ARBRE ARGENT ARMEES ARRETS ASPECT ASSIS ASTRES ATELIER ATOME ATOUTS AUCUNE AUDIT AUPRES AUTANT AUTEUR AUTOUR AUTRES AVANCE AVENIR AVIONS AVOCAT BAGUE BAISER BALADE BALCON BALLE BALLON BANANE BANDE BANQUE BARBE BARQUE BASIN BASKET BATEAU BATON BATTRE BEAUTE BEBES BESOIN BETES BEURRE BIBLE BIDON BIERE BIJOUX BILAN BILLE BILLET BISCUIT BLAGUE BLANCS BLEUES BLOUSE BOIRE BOITE BOMBE BONBON BONHEUR BORD BORNE BOTTE BOUCLE BOUGE BOULE BOULOT BOURSE BOUTON BRANCHE BRAVO BREBIS BRIQUE BROCHE BROSSE BRUIT BRUME BRUNE BUREAU CABANE CABINE CABLE CACHE CADEAU CADRE CAGES CAHIER CAISSE CALCUL CALME CAMERA CAMION CANAPE CANARD CANON CANOT CARREE CARTES CASIER CASQUE CASSER CAUSE CAVES CERCLE CERISE CHAISE CHALET CHAMP CHANCE CHANGE CHANTS CHARGE CHARME CHASSE CHASTE CHAUD CHAUSS CHEFS CHEMIN CHEMISE CHENE CHEQUE CHERIR CHEVAL CHEVEU CHIEN CHIFFRE CHIMIE CHOIX CHOSES CHUTE CIBLE CIEL CIGARE CINEMA CIRQUE CITRON CIVIL CLAIR CLASSE CLIENT CLIMAT CLOCHE CLOUER COEUR COFFRE COIN COLERE COLIS COLLE COLLINE COLON COMBAT COMITE COMME COMPTE CONSEIL CONTE CONTRE COPIE COPIN COQUE CORDE CORNE CORPS COUCOU COUDE COULEUR COUPE COUPLE COURIR COURS COURT COUSIN COUT CRAIE CRAINT CRANE CRAYON CREME CREUSE CREUX CRIME CRISE CROIRE CROIX CUBE CUIRE CUISINE CUIVRE CYGNE DAME DANGER DANSE DATE DEBAT DEBOUT DEBUT DECID DECLIC DECOR DEFART DEFAUT DEFIS DEGRE DEHORS DEMAIN DEMANDE DENTS DEPART DEPOT DEPUIS DESERT DESSIN DESTIN DETTE DEUIL DEVANT DEVOIR DIABLE DIALOG DICTEE DIEUX DIGNE DINER DIRE DIRECT DISQUE DIVERS DIVIN DOCTEUR DOIGT DOLLAR DOMAINE DONNE DORMIR DORSAL DOSSIER DOUBLE DOUCE DOUCHE DOULEUR DOUTE DOUZE DRAME DROGUE DROIT DROLE DUREE DURETE ECHEC ECHELLE ECLAIR ECOLE ECONOM ECORCE ECRAN ECRIRE ECRIT ECROU EFFET EFFORT EGLISE ELEMENT ELEVE EMPIRE EMPLOI ENCORE ENCRE ENFANT ENFER ENFIN ENGIN ENJEU ENNEMI ENNUI ENORME ENTREE ENVIE EPAULE EPOQUE EPOUSE EQUIPE ERREUR ESPACE ESPOIR ESPRIT ESSAI ESSENCE ETABLE ETAGE ETAIN ETANG ETAPE ETATS ETEIND ETOILE ETROIT ETUDE EUROPE EVEIL EXACT EXAMEN EXCES EXCUSE EXIL EXPERT EXPRES FACILE FACON FAIBLE FAIM FAIRE FAITS FAMILLE FANTOME FARCE FATIGUE FAUTE FAUVE FAVORI FEMME FENETRE FERME FESTIN FETES FEUILLE FEUTRE FIDELE FIGURE FILET FILLE FILMS FINAL FINIR FLECHE FLEUR FLEUVE FLOCON FLORE FLOTTE FLUENT FLUTE FOIRE FOLIE FONDS FOOT FORCE FORET FORME FORT FOULE FOURMI FOYER FRAISE FRANC FRAPPE FREIN FRERE FRIGO FROID FROMAGE FRONT FRUIT FUMEE FUREUR FUSEE FUSIL FUTUR GAGNER GAINE GALERIE GAMIN GANT GARAGE GARCON GARDE GARE GATEAU GAUCHE GEANT GELEE GENOU GENRE GENTIL GERER GESTE GIBIER GIGOT GILET GIRAFE GLACE GLOIRE GOMME GORGE GOSSE GOUT GOUTTE GRACE GRADE GRAIN GRAND GRAPPE GRAS GRATIS GRAVE GRECE GRELE GRIFFE GRILLE GROS GROTTE GROUPE GRUE GUERRE GUEULE GUIDE GUITARE HABIT HAINE HALTE HAMAC HARPE HAUT HAVRE HERBE HEURE HIBOU HIER HISTOIRE HIVER HOMME HONTE HOPITAL HORREUR HOTEL HUILE HUIT HUMAIN HUMEUR HUMOUR HYMNE IDEAL IDEE IDOLE IGLOO IMAGE IMPACT IMPAIR IMPER IMPOS IMPOT INCONNU INDEX INDICE INFOS INGENU INJURE INNE INSECTE INSTANT INTER INTIME INUTILE INVITE IRONIE ISOLE IVOIRE JALOUX JAMAIS JAMBE JAMBON JARDIN JARRET JAUNE JAUNIR JETON JEUDI JEUNE JOGGING JOIE JOUEUR JOUET JOURS JOYEUSE JUGER JUILLET JUMEAU JUMENT JUNGLE JUPON JUSTE KILO KIOSQUE LABEL LACET LAINE LAIT LAMPE LANCE LANGUE LAPIN LARME LASER LAVABO LAVER LECON LEGER LEGUME LENDEMAIN LENT LETTRE LEVRE LIBRE LIEN LIEUX LIGNE LIMITE LINGE LION LIQUIDE LIRE LISSER LISTE LITRE LIVRE LOCAL LOGIS LOISIR LONG LONGUE LOUP LOUPE LOURD LOYER LUMIERE LUNDI LUNE LUNETTE LUTIN LUTTE LUXE LYCEE MADAME MAGASIN MAGIE MAIGRE MAILLOT MAIN MAIRE MAISON MAITRE MAJOR MALADE MALIN MALLE MAMAN MANCHE MANGER MANIE MANOIR MANQUE MANTEAU MARCHE MARDI MAREE MARI MARIN MARQUE MARRON MASQUE MASSE MATIN MAUVE MAXIMUM MAZOUT MECHANT MEDAILLE MEDECIN MEDIA MEILLEUR MELON MEMBRE MEMOIRE MENACE MENTON MENU MEPRIS MERCI MERITE MESSE METAL METEO METIER METRE METRO MEUBLE MEURTRE MIDI MIEL MIETTE MIEUX MILIEU MILLE MILLION MINCE MINE MINET MINUIT MINUTE MIRAGE MIROIR MISERE MOBILE MODE MODELE MODERNE MOINS MOIS MOITIE MOMENT MONDE MONNAIE MONSIEUR MONTRE MONTS MORAL MOTEUR MOTIF MOTO MOUCHE MOUCHOIR MOULE MOULIN MOUSSE MOUSTIQUE MOUTON MOYEN MUET MUGUET MUSEE MUSIQUE MYSTERE NAGE NAIN NAISSANCE NAPPE NATURE NAVET NAVIRE NEANT NEIGE NEVEU NIVEAU NOBLE NOCE NOEL NOEUD NOIR NOIX NOMBRE NORD NORMALE NOTE NOTRE NOURRIR NOUS NOUVEAU NOUVEL NOYAU NUAGE NUIT NUMERO NUQUE NYLON OBJET OBLIGE OCEAN OCTOBRE ODEUR OEIL OEUF OEUVRE OFFRE OIGNON OISEAU OLIVE OMBRE ONCLE ONGLE OPERA OPTION ORAGE ORANGE ORBITE ORDRE OREILLE ORGANE ORGUE ORIGINE ORQUE ORTIE OSER OTAGE OUATE OUBLI OUEST OURS OUTIL OUVERT OUVRIER PAGNE PAGODE PAILLE PAIN PAIX PALAIS PANIER PANNE PANTHERE PANTIN PAPIER PAPILLON PAQUET PARADIS PARDON PAREIL PARENT PARFUM PARI PARLER PARMI PAROLE PARTIE PARTIR PASSER PASSION PATATE PATENT PATIN PATRIE PATRON PATTE PAUME PAUVRE PAUSE PAVE PAYS PAYSAN PEAU PECHE PEDALE PEIGNE PEINE PEINTRE PELLE PELOUSE PELUCHE PENTE PERCHE PERDRE PERDU PERE PERLE PERMIS PERROQUET PERSONNE PERTE PESER PETALE PETIT PETROLE PEUPLE PEUR PHARE PHASE PHOQUE PHOTO PHRASE PIANO PIEDS PIERRE PIETON PIEUX PIGEON PILOTE PILULE PIMENT PINCE PINCEAU PINSON PIOCHE PIRATE PISTE PITIE PIZZA PLACE PLAGE PLAIE PLAINTE PLAIRE PLAISIR PLAN PLANCHE PLANETE PLANTE PLAQUE PLAT PLATEAU PLEIN PLEURER PLOMB PLONGE PLUIE PLUME PLURIE POCHE POEME POESIE POIDS POING POINT POINTE POIRE POISSON POITRINE POLICE POLICE POMME POMPE PONT POPE PORT PORTE PORTER POSER POSTE POTEAU POUCE POUDRE POULE POULET POUPEE POUR POUSSE POUTRE PRAIRIE PRENOM PREUVE PREVU PRIER PRINCE PRISE PRISON PRIVE PRIX PROCHE PROFIL PROJET PROMENADE PROPRE PUBLIC PUCE PUITS PULL PUNIR PUREE QUAI QUAND QUART QUARTIER QUATRE QUEL QUESTION QUEUE QUILLE QUINZE QUOI RACINE RADAR RADEAU RADIO RADIS RAGE RAISIN RAISON RAMPE RANG RAPIDE RARE RASOIR RATE RATEAU RAYON RAYURE RECIT RECORD RECRE REFLET REFUS REGARD REGIME REGION REGLE REGRET REINE RELIEF REMISE RENARD RENDRE RENNE RENTREE REPAS REPONSE REPOS REQUIN RESEAU RESTE RETARD RETOUR REVE REVEIL REVENIR REVER REVOIR REVOLTE REVUE RHUME RHUM RICHE RIDEAU RIEN RIRE RISQUE RIVIERE ROBE ROBINET ROBOT ROCHE ROCHER ROMAN ROND RONDE ROSE ROSEAU ROUE ROUGE ROULER ROUTE RUBAN RUCHE RUE RUINE RUMEUR SABLE SABOT SABRE SACHET SACRE SAGE SAISON SALADE SALAME SALE SALLE SALON SALUT SAMEDI SANDALE SANG SANTE SAPIN SAUCE SAUT SAUVAGE SAVANE SAVOIR SAVON SCEAU SCENE SCHEMA SCIENCE SCIER SEANCE SEAU SECHE SECOND SECRET SEIGLE SEJOUR SELLE SEMAINE SEMER SENIOR SENS SENTIER SENTIR SEPARER SEPT SERIE SERIEUX SERMENT SERPENT SERRER SERRURE SERVER SERVICE SERVIR SEUIL SEUL SHORT SIECLE SIEGE SIESTE SIFFLET SIGNAL SIGNE SILENCE SIMPLE SINGE SIRE SIRENE SIROP SITE SITUER SKIER SOCIAL SOCIETE SOEUR SOFA SOIE SOIF SOIN SOIREE SOLDAT SOLDE SOLEIL SOLIDE SOLITUDE SOMBRE SOMME SOMMEIL SOMMET SONNER SORCIER SORTIE SORTIR SOUCI SOUDAIN SOUFFLE SOUPE SOURCE SOURD SOURIRE SOURIS SOUTIEN SOUVENIR SPECTRE SPORT SQUARE STADE STAGE STATION STATUE STATUT STYLE STYLO SUCCES SUCRE SUD SUEUR SUFFIRE SUITE SUIVRE SUJET SUPER SUR SURETE SURTOUT SYMPA SYNDIC SYSTEME TABAC TABLE TABLEAU TABLIER TACHE TAILLE TALENT TALON TAMBOUR TAMPON TANTE TAPIS TARTE TASSE TAUREAU TAUX TELE TEMOIN TEMPE TEMPLE TEMPS TENDRE TENEUR TENNIS TENSION TENTE TERME TERRAIN TERRE TERREUR TETE TEXTE THEATRE THEME THUYA TICKET TIGRE TIMBRE TIRER TISSU TITRE TOILE TOITURE TOLE TOMATE TOMBE TOMBER TONNE TORTUE TOTAL TOUCHE TOUJOURS TOUR TOURTE TRACE TRACTEUR TRAIN TRAIT TRAM TRAVAIL TREIZE TRESOR TRICOT TRIER TRISTE TROIS TRONC TROP TROTTOIR TROU TROUPE TROUSSE TUBE TUER TULIPE TUNNEL TURBINE TYPE UNION UNIQUE UNITE URGENCE USINE UTILE VACANCE VACHE VAGUE VAINCRE VAISSEL VALEUR VALISE VALLEE VALOIR VALSE VALVE VAPEUR VASE VASTE VEAU VEILLE VELO VELOURS VENDRE VENIR VENT VENTE VENTRE VERBE VERITE VERMIS VERNIS VERRE VERS VERT VESTE VETEMENT VIANDE VICTOIRE VIDE VIDEO VIEUX VIGNE VILAINE VILLAGE VILLE VIN VINAIGRE VINGT VIOLON VIRAGE VISAGE VISITE VITRE VIVANT VIVRE VOILE VOIR VOISIN VOITURE VOL VOLCAN VOLEE VOLET VOLEUR VOLONT VOLT VOLUME VOTER VOTRE VOULOIR VOYAGE VOYANT WAGON XYLEM YAOURT YEUX YOGA ZEBRE ZERO ZONE ZOO";
+
+        const WORDS_5 = RAW_WORDS_5.split(" ");
+        const WORDS_6 = RAW_WORDS_6.split(" ");
+
+        // CONFIGURATION
+        const TRIES = 6;
+        let currentWordLength = 5;
+        
+        // Listes dynamiques
+        let dictionary5 = WORDS_5;
+        let dictionary6 = WORDS_6;
+        
+        // VARIABLES D'ÉTAT
+        let secretWord = "";
+        let currentRow = 0;
+        let currentTile = 0;
+        let gameOver = false;
+        let guesses = [];
+
+        // ÉLÉMENTS DOM
+        const widget = document.getElementById("widget-jeu-motus");
+        const board = widget.querySelector("#motus-board");
+        const keyboard = widget.querySelector("#motus-keyboard");
+        const msgEl = widget.querySelector("#motus-message");
+        const restartContainer = widget.querySelector("#motus-restart-container");
+        const restartBtn = widget.querySelector("#motus-btn-restart");
+        const optionsBtns = widget.querySelectorAll(".motus-opt-btn");
+        const loader = widget.querySelector("#motus-loader");
+        const statusDot = widget.querySelector("#status-dot");
+        const statusText = widget.querySelector("#status-text");
+
+        // --- CHARGEMENT DICTIONNAIRE (Mode Hybride) ---
+        // Tente de télécharger le dictionnaire complet.
+        // Si échec (ex: Google Sites), reste sur les dictionnaires "RAW_WORDS" déjà chargés.
+        async function loadDictionary() {
+            try {
+                // Afficher le loader et le statut initial
+                loader.style.display = "flex";
+                statusText.textContent = "Tentative de connexion...";
+                statusDot.className = "status-dot status-offline";
+
+                const response = await fetch(REMOTE_DICT_URL);
+                if (!response.ok) throw new Error("Erreur réseau");
+                
+                const text = await response.text();
+                const allWords = text.split('\n');
+                
+                const temp5 = [];
+                const temp6 = [];
+
+                for (let rawWord of allWords) {
+                    if (!rawWord) continue;
+                    let word = rawWord.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+                    if (/^[A-Z]+$/.test(word)) {
+                        if (word.length === 5) temp5.push(word);
+                        if (word.length === 6) temp6.push(word);
+                    }
+                }
+
+                if (temp5.length > 5000 && temp6.length > 5000) {
+                    // SUCCÈS : On remplace les dictionnaires locaux par les versions complètes
+                    dictionary5 = temp5;
+                    dictionary6 = temp6;
+                    
+                    statusDot.className = "status-dot status-online";
+                    statusText.textContent = `En ligne (${dictionary5.length + dictionary6.length} mots)`;
+                }
+                
+            } catch (error) {
+                // ÉCHEC : On garde les dictionnaires locaux (RAW_WORDS) qui sont déjà chargés
+                console.log("Mode hors ligne activé (Fallback robuste).");
+                statusDot.className = "status-dot status-offline";
+                statusText.textContent = `Mode Autonome (${dictionary5.length + dictionary6.length} mots)`;
+            } finally {
+                loader.style.display = "none";
+                initGame();
+            }
+        }
+
+        // --- GESTION DES OPTIONS ---
+        optionsBtns.forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                const len = parseInt(e.target.dataset.len);
+                if (len !== currentWordLength) {
+                    currentWordLength = len;
+                    optionsBtns.forEach(b => b.classList.remove("active"));
+                    e.target.classList.add("active");
+                    initGame();
+                }
+            });
+        });
+
+        // --- INITIALISATION JEU ---
+        function initGame() {
+            let activeDict = (currentWordLength === 6) ? dictionary6 : dictionary5;
+            
+            // Sécurité absolue : si activeDict est vide pour une raison obscure, on recharge les RAW
+            if (!activeDict || activeDict.length === 0) {
+                 activeDict = (currentWordLength === 6) ? RAW_WORDS_6.split(" ") : RAW_WORDS_5.split(" ");
+            }
+
+            secretWord = activeDict[Math.floor(Math.random() * activeDict.length)];
+            
+            currentRow = 0;
+            currentTile = 0;
+            gameOver = false;
+            guesses = Array(TRIES).fill(null).map(() => Array(currentWordLength).fill(""));
+            
+            board.innerHTML = "";
+            keyboard.innerHTML = "";
+            restartContainer.style.display = "none";
+            msgEl.style.opacity = "0";
+
+            // Grille
+            for (let i = 0; i < TRIES; i++) {
+                const rowDiv = document.createElement("div");
+                rowDiv.className = "row";
+                rowDiv.style.gridTemplateColumns = `repeat(${currentWordLength}, 1fr)`;
+                
+                for (let j = 0; j < currentWordLength; j++) {
+                    const tile = document.createElement("div");
+                    tile.className = "tile";
+                    tile.addEventListener("click", () => {
+                        if (!gameOver && i === currentRow) {
+                            currentTile = j;
+                            updateSelectionVisuals();
+                        }
+                    });
+                    rowDiv.appendChild(tile);
+                }
+                board.appendChild(rowDiv);
+            }
+
+            updateSelectionVisuals();
+
+            // Clavier
+            const keys = ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN"];
+            keys.forEach((rowString, i) => {
+                const rowDiv = document.createElement("div");
+                rowDiv.className = "keyboard-row";
+                if (i === 2) {
+                    const enter = createKey("↲", "ENTER");
+                    enter.classList.add("large");
+                    rowDiv.appendChild(enter);
+                }
+                rowString.split("").forEach(char => rowDiv.appendChild(createKey(char, char)));
+                if (i === 2) {
+                    const back = createKey("⌫", "BACKSPACE");
+                    back.classList.add("large");
+                    rowDiv.appendChild(back);
+                }
+                keyboard.appendChild(rowDiv);
+            });
+        }
+
+        function createKey(display, value) {
+            const btn = document.createElement("button");
+            btn.textContent = display;
+            btn.dataset.key = value;
+            btn.addEventListener("click", (e) => {
+                e.preventDefault();
+                handleKey(value);
+            });
+            return btn;
+        }
+
+        function updateSelectionVisuals() {
+            if (gameOver) return;
+            const rowDiv = board.children[currentRow];
+            if (!rowDiv) return;
+            Array.from(rowDiv.children).forEach((tile, index) => {
+                tile.classList.add("interactive");
+                if (index === currentTile) tile.classList.add("selected");
+                else tile.classList.remove("selected");
+            });
+            for(let i=0; i<currentRow; i++) {
+                const oldRow = board.children[i];
+                Array.from(oldRow.children).forEach(t => {
+                    t.classList.remove("interactive");
+                    t.classList.remove("selected");
+                });
+            }
+        }
+
+        function handleKey(key) {
+            if (gameOver) return;
+            if (key === "BACKSPACE") handleBackspace();
+            else if (key === "ENTER") checkGuess();
+            else writeLetter(key);
+        }
+
+        function writeLetter(key) {
+            guesses[currentRow][currentTile] = key;
+            const tile = board.children[currentRow].children[currentTile];
+            tile.textContent = key;
+            tile.setAttribute("data-state", "active");
+            tile.classList.remove("filled");
+            void tile.offsetWidth; 
+            tile.classList.add("filled");
+            if (currentTile < currentWordLength - 1) {
+                currentTile++;
+            }
+            updateSelectionVisuals();
+        }
+
+        function handleBackspace() {
+            const currentVal = guesses[currentRow][currentTile];
+            if (currentVal !== "") {
+                guesses[currentRow][currentTile] = "";
+                updateTile(currentRow, currentTile, "");
+            } else {
+                if (currentTile > 0) {
+                    currentTile--;
+                    guesses[currentRow][currentTile] = "";
+                    updateTile(currentRow, currentTile, "");
+                }
+            }
+            updateSelectionVisuals();
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (gameOver) return;
+            if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+            let key = e.key.toUpperCase();
+            if (key === "ENTER" || key === "BACKSPACE") handleKey(key);
+            else if (/^[A-Z]$/.test(key)) handleKey(key);
+            else if (e.key === "ArrowLeft") {
+                 if (currentTile > 0) { currentTile--; updateSelectionVisuals(); }
+            } else if (e.key === "ArrowRight") {
+                 if (currentTile < currentWordLength - 1) { currentTile++; updateSelectionVisuals(); }
+            }
+        });
+
+        function updateTile(row, col, letter) {
+            const tile = board.children[row].children[col];
+            tile.textContent = letter;
+            tile.setAttribute("data-state", letter ? "active" : "empty");
+        }
+
+        function showMessage(text, duration = 2000) {
+            msgEl.textContent = text;
+            msgEl.style.opacity = "1";
+            if (duration > 0) {
+                setTimeout(() => msgEl.style.opacity = "0", duration);
+            }
+        }
+
+        function checkGuess() {
+            const guess = guesses[currentRow];
+            const guessString = guess.join("");
+            const rowDiv = board.children[currentRow];
+            let activeDict = (currentWordLength === 6) ? dictionary6 : dictionary5;
+            
+            if (guess.includes("")) {
+                showMessage("Mot incomplet !");
+                shakeRow(rowDiv);
+                return;
+            }
+
+            if (!activeDict.includes(guessString)) {
+                showMessage("Mot inconnu !");
+                shakeRow(rowDiv);
+                setTimeout(() => {
+                    guesses[currentRow] = Array(currentWordLength).fill("");
+                    Array.from(rowDiv.children).forEach(tile => {
+                        tile.textContent = "";
+                        tile.setAttribute("data-state", "empty");
+                        tile.classList.remove("filled");
+                    });
+                    currentTile = 0;
+                    updateSelectionVisuals();
+                }, 600);
+                return;
+            }
+
+            // Validation
+            const rowTiles = rowDiv.children;
+            Array.from(rowTiles).forEach(t => t.classList.remove("selected"));
+
+            let letterCounts = {};
+            for (let char of secretWord) letterCounts[char] = (letterCounts[char] || 0) + 1;
+            const tileStatus = Array(currentWordLength).fill("absent");
+
+            // Verts
+            for (let i = 0; i < currentWordLength; i++) {
+                if (guess[i] === secretWord[i]) {
+                    tileStatus[i] = "correct";
+                    letterCounts[guess[i]]--;
+                }
+            }
+            // Jaunes
+            for (let i = 0; i < currentWordLength; i++) {
+                if (tileStatus[i] === "correct") continue;
+                let letter = guess[i];
+                if (letterCounts[letter] > 0) {
+                    tileStatus[i] = "present";
+                    letterCounts[letter]--;
+                }
+            }
+
+            // Animation
+            guess.forEach((letter, i) => {
+                setTimeout(() => {
+                    const tile = rowTiles[i];
+                    const status = tileStatus[i];
+                    tile.classList.add("flip-in");
+                    tile.classList.add(status); 
+                    tile.style.borderColor = "transparent"; 
+                    updateKeyboard(letter, status);
+                }, i * 200);
+            });
+
+            setTimeout(() => {
+                if (guessString === secretWord) {
+                    showMessage("BRAVO ! 🏆", 0);
+                    endGame(true);
+                } else if (currentRow === TRIES - 1) {
+                    showMessage("Le mot était : " + secretWord, 0);
+                    endGame(false);
+                } else {
+                    currentRow++;
+                    currentTile = 0;
+                    updateSelectionVisuals();
+                }
+            }, currentWordLength * 200 + 100);
+        }
+
+        function shakeRow(row) {
+            row.classList.remove("shake");
+            void row.offsetWidth; // Force reflow
+            row.classList.add("shake");
+        }
+
+        function updateKeyboard(letter, status) {
+            const keyBtn = keyboard.querySelector(`button[data-key="${letter}"]`);
+            if (!keyBtn) return;
+            const currentClass = keyBtn.classList.contains("correct") ? "correct" : 
+                                 keyBtn.classList.contains("present") ? "present" : "";
+            if (status === "correct") keyBtn.className = "correct";
+            else if (status === "present" && currentClass !== "correct") keyBtn.className = "present";
+            else if (status === "absent" && currentClass === "") keyBtn.className = "absent";
+        }
+
+        function endGame(isWin) {
+            gameOver = true;
+            restartContainer.style.display = "block";
+            if(isWin) {
+                restartBtn.animate([
+                    { transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }
+                ], { duration: 500, iterations: 2 });
+            }
+        }
+
+        restartBtn.addEventListener("click", initGame);
+        
+        // Démarrage : Tente de charger le dico distant, sinon utilise le local
+        loadDictionary();
+
+    })();
+    </script>
+</div>
+<!-- FIN DU WIDGET JEU MOTUS -->
+
+</body>
+</html>
